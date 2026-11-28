@@ -56,7 +56,7 @@ input:focus{box-shadow:0 0 0 2px var(--blue) inset;background:#fff}
 .kind small{display:block;color:var(--sub);font-size:10.5px;font-weight:500;margin-top:2px}
 .kind.on{background:var(--cl);box-shadow:0 0 0 2px var(--c) inset}
 .kind.on::before{content:"✓";position:absolute;left:8px;top:6px;width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;font-size:12px;line-height:20px}
-.k5{--c:#A98BD6;--cl:#F4EEFB}.k1{--c:#EE7A9C;--cl:#FDEEF2}.k2{--c:#F3A15B;--cl:#FEF3E8}.k3{--c:#4FB3E8;--cl:#EAF6FD}.k4{--c:#6CC08B;--cl:#EBF7EF}
+.k5{--c:#A98BD6;--cl:#F4EEFB;grid-column:1/-1}.k1{--c:#EE7A9C;--cl:#FDEEF2}.k2{--c:#F3A15B;--cl:#FEF3E8}.k3{--c:#4FB3E8;--cl:#EAF6FD}.k4{--c:#6CC08B;--cl:#EBF7EF}
 .guide{margin-top:14px;border-radius:14px;padding:16px;background:var(--gl,#F6F7F9);border:1.5px solid var(--gc,#E6E8EC);display:none}
 .guide.show{display:block;animation:fadein .25s}
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}}
@@ -178,9 +178,6 @@ footer b{font-size:13px}
       <div class="ttl"><span class="tag">STEP 3</span><span><em>おくるもの</em>をえらぶ</span></div>
       <p class="lead">あてはまるものを1つえらんでください。</p>
       <div class="kinds" id="kinds">
-        <label class="kind k1"><input type="radio" name="kind" value="omoide">
-          <svg viewBox="0 0 46 46" aria-hidden="true"><rect x="6" y="11" width="26" height="22" rx="4" fill="#fff" stroke="#EE7A9C" stroke-width="2.2"/><path d="M32 18l8-4v16l-8-4z" fill="#fff" stroke="#EE7A9C" stroke-width="2.2" stroke-linejoin="round"/><rect x="11" y="18" width="14" height="8" rx="1.5" fill="#FDEEF2" stroke="#EE7A9C" stroke-width="1.5"/></svg>
-          思い出紹介の動画<small>思い出と名前の紙を持って</small></label>
         <label class="kind k2"><input type="radio" name="kind" value="egao">
           <svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="15" fill="#FEF3E8" stroke="#F3A15B" stroke-width="2.2"/><circle cx="18" cy="20" r="1.8" fill="#3D3A3A"/><circle cx="28" cy="20" r="1.8" fill="#3D3A3A"/><path d="M16 26c3 5 11 5 14 0" stroke="#3D3A3A" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="14" cy="25" r="2" fill="#F7B5C4"/><circle cx="32" cy="25" r="2" fill="#F7B5C4"/></svg>
           笑顔の動画<small>にっこり5秒</small></label>
