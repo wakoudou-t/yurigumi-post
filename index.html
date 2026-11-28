@@ -139,6 +139,16 @@ footer b{font-size:13px}
 </div>
 
 <div class="wrap">
+<section id="secQr" class="card hide" style="max-width:560px;margin:16px auto">
+  <div class="ttl"><span class="tag">委員用</span><span><em>QRコード</em>をつくる</span></div>
+  <p class="lead">あいことば入りのQRコードを、このスマホ・パソコンの中だけで作ります（どこにも送られません）。読みとった人は、あいことばを入れずに始められます。</p>
+  <input id="qrPass" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="スクリプトプロパティの PASSCODE と同じもの">
+  <button id="btnQr" class="btn">QRコードをつくる</button>
+  <div id="qrBox" style="display:none"></div>
+  <img id="qrCard" alt="" style="display:none;width:100%;margin-top:16px;border-radius:12px">
+  <a id="qrDl" class="btn ghost" style="display:none;text-align:center;text-decoration:none" download="QRカード_おくりものポスト.png">画像をほぞんする</a>
+</section>
+
   <div id="demoNote" class="demo hide">これは見本の画面です（実際には送られません）</div>
   <div class="steps"><i class="on"></i><i id="st2"></i><i id="st3"></i></div>
 
@@ -419,6 +429,66 @@ function confetti() {
     box.append(c);
   }
   document.body.append(box); setTimeout(() => box.remove(), 3600);
+}
+// ▼ QRコードから開いたとき：アドレスの「#k=あいことば」で自動ではじめる
+//   （# より後ろはGitHubやGoogleに送られない部分）
+(async () => {
+  const m = location.hash.match(/^#k=(.+)$/);
+  if (!m) return;
+  const k = decodeURIComponent(m[1]).normalize('NFKC').trim().toLowerCase();
+  history.replaceState(null, '', location.pathname + location.search); // 画面のアドレスからは消しておく
+  $('pass').value = k;
+  $('btnPass').click();
+})();
+
+// ▼ 委員用：QRコードづくり（…/yurigumi-post/#qr で開く）
+if (location.hash === '#qr') {
+  $('secPass').classList.add('hide'); $('secQr').classList.remove('hide');
+  document.querySelector('.steps').classList.add('hide');
+  const sc = document.createElement('script');
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+  document.head.append(sc);
+  $('btnQr').onclick = async () => {
+    const k = $('qrPass').value.normalize('NFKC').trim().toLowerCase();
+    if (!k || !window.qrcode) return;
+    const url = location.origin + location.pathname + '#k=' + encodeURIComponent(k);
+    const qr = qrcode(0, 'H'); qr.addData(url); qr.make();
+    const n = qr.getModuleCount();
+    await document.fonts.ready;
+    const W = 1000, H = 1300, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#F3F4F6'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff'; g.strokeStyle = '#4FB3E8'; g.lineWidth = 10;
+    g.beginPath(); g.roundRect(30, 30, W - 60, H - 60, 48); g.fill(); g.stroke();
+    const F = '"M PLUS Rounded 1c", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillStyle = '#7C7878'; g.font = `500 34px ${F}`; g.fillText('ゆり組 そつえんDVD', W / 2, 80);
+    g.font = `800 66px ${F}`;
+    const t1 = 'おくりもの', t2 = 'ポスト', w1 = g.measureText(t1).width, w2 = g.measureText(t2).width;
+    g.textAlign = 'left';
+    g.fillStyle = '#EE7A9C'; g.fillText(t1, (W - w1 - w2) / 2, 128);
+    g.fillStyle = '#4FB3E8'; g.fillText(t2, (W - w1 - w2) / 2 + w1, 128);
+    g.textAlign = 'center';
+    // QRの点を1つずつくっきり描く
+    const cell = Math.floor(660 / n), size = cell * n, ox = Math.round((W - size) / 2), oy = 270 + Math.round((660 - size) / 2);
+    g.fillStyle = '#2B2828';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+    // 真ん中のピンクの封筒（読みとりに影響しない大きさ）
+    const cx = W / 2, cy = 600, r = 66;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, r + 10, 0, 7); g.fill();
+    // 明るい色にして、QRの読みとりのじゃまをしない
+    g.fillStyle = '#FDEEF2'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.strokeStyle = '#F7B5C4'; g.lineWidth = 4; g.stroke();
+    g.fillStyle = '#fff'; g.strokeStyle = '#EE7A9C'; g.lineWidth = 6; g.lineJoin = 'round';
+    g.beginPath(); g.roundRect(cx - 36, cy - 25, 72, 50, 7); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(cx - 32, cy - 20); g.lineTo(cx, cy + 6); g.lineTo(cx + 32, cy - 20); g.stroke();
+    g.fillStyle = '#3D3A3A'; g.font = `700 36px ${F}`; g.fillText('スマホのカメラで読みとってください', W / 2, 1040);
+    g.fillStyle = '#EE7A9C'; g.font = `500 28px ${F}`; g.fillText('このQRコードは、ほかの方には送らないでください', W / 2, 1100);
+    g.fillStyle = '#7C7878'; g.font = `500 24px ${F}`; g.fillText('ゆり組 茶話会委員', W / 2, 1170);
+    const png = cv.toDataURL('image/png');
+    $('qrCard').src = png; $('qrCard').style.display = 'block';
+    $('qrDl').href = png; $('qrDl').style.display = 'block';
+  };
 }
 </script>
 </body>
