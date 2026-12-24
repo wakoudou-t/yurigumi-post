@@ -238,7 +238,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwetmv8O9DHtn961nQx8wt0
 // パソコンでファイルを直接開いたとき、または ?demo を付けたときは見本モード
 const DEMO = location.protocol === 'file:' || /[?&]demo/.test(location.search);
 if (DEMO) document.getElementById('demoNote').classList.remove('hide');
-const MAX_MB = 30;
+const PAGE = 'main'; // main = おくりものポスト / satsuei = 撮影素材ポスト
+const MAX_MB = 25;      // これより大きいファイルは小分けで送る
+const BIG_MAX_MB = 300; // 1つの上限
 let PASS = '';
 let picked = [];
 
@@ -248,12 +250,12 @@ function msg(el, text, kind) { el.textContent = text; el.className = 'msg ' + (t
 async function call(fn, arg) {
   if (DEMO) {
     await new Promise(r => setTimeout(r, fn === 'upload' ? 900 : 300));
-    return fn === 'checkPass' ? arg === 'ゆりぐみ' : fn === 'upload' ? { ok: true } : null;
+    return fn === 'checkPass' ? arg === 'ゆりぐみ' : fn === 'upload' ? { ok: true } : fn === 'startUpload' ? { ticket: 'demo', chunk: 8 * 1024 * 1024 } : fn === 'uploadChunk' ? { done: arg.base64.length < 8 * 1024 * 1024 * 4 / 3, next: arg.start + 8 * 1024 * 1024 } : null;
   }
   const r = await fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 事前確認なしで送れる形
-    body: JSON.stringify({ fn, arg }),
+    body: JSON.stringify({ fn, arg, page: PAGE }),
   });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'おくれませんでした。');
@@ -322,7 +324,7 @@ function showGuide(k) {
     ${g.ex ? `<div class="ex">${ex}</div>` : ''}`;
   el.classList.add('show');
   $('fileInput').accept = g.accept;
-  $('dropHint').textContent = g.accept.startsWith('video') ? '動画をえらぶ（1つ30MBまで）'
+  $('dropHint').textContent = g.accept.startsWith('video') ? '動画をえらぶ（1つ300MBまで）'
     : g.accept.startsWith('image') ? '写真をえらぶ（まとめてOK）' : '録音したファイルをえらぶ';
 }
 document.querySelectorAll('.kind input').forEach(r => r.onchange = () => {
@@ -353,8 +355,8 @@ function draw() {
     const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = p.file.name;
     const st = document.createElement('span'); st.className = 'st';
     const mb = p.file.size / 1024 / 1024;
-    if (mb > MAX_MB) { p.state = 'big'; }
-    st.textContent = { wait: mb.toFixed(1) + 'MB', big: '大きすぎます', ok: 'とどきました', ng: 'しっぱい', go: 'おくっています…' }[p.state];
+    if (mb > BIG_MAX_MB) { p.state = 'big'; }
+    st.textContent = { wait: mb.toFixed(1) + 'MB', big: '大きすぎます', ok: 'とどきました', ng: 'しっぱい', go: p.pct ? 'おくっています ' + p.pct + '%' : 'おくっています…' }[p.state];
     if (p.state === 'ok') st.classList.add('ok');
     if (p.state === 'big' || p.state === 'ng') st.classList.add('ng');
     li.append(th, nm, st); $('files').append(li);
@@ -382,18 +384,47 @@ function toBase64(file, onProgress) {
   });
 }
 
+// 大きいファイル：小分けにして順番に送る（途中で切れたら、その部分だけ送り直す）
+async function sendBig(p, meta, onProgress) {
+  const st = await call('startUpload', { ...meta, size: p.file.size });
+  let start = 0, miss = 0;
+  while (true) {
+    const end = Math.min(start + st.chunk, p.file.size);
+    const b64 = await toBase64(p.file.slice(start, end), () => {});
+    try {
+      const r = await call('uploadChunk', { pass: PASS, ticket: st.ticket, start, base64: b64 });
+      if (r.done) { onProgress(1); return; }
+      if (r.next <= start) throw new Error('通信がうまくいきませんでした。電波のよいところで、もう一度お送りください。');
+      start = r.next; miss = 0; onProgress(start / p.file.size);
+    } catch (e) {
+      if (++miss > 3) throw e;
+      await new Promise(r => setTimeout(r, 2000 * miss));
+    }
+  }
+}
+// ひとこと（撮影素材ページだけ使う）
+function note() { const n = $('note'); return n ? n.value.trim() : ''; }
+
 $('btnSend').onclick = async () => {
   const child = $('child').value.trim();
   if (!child) return msg($('formMsg'), 'お子さまのお名前を入れてください。', 'err');
   const list = picked.filter(p => p.state === 'wait');
-  $('btnSend').disabled = true; $('bar').classList.remove('hide'); msg($('formMsg'), '', '');
+  $('btnSend').disabled = true; $('bar').classList.remove('hide');
+  const big = list.some(p => p.file.size > MAX_MB * 1024 * 1024);
+  msg($('formMsg'), big ? '大きい動画をおくっています。終わるまで、この画面を閉じずにお待ちください。' : '', big ? 'info' : '');
   let done = 0, fail = 0;
   for (const p of list) {
     p.state = 'go'; draw();
     try {
-      const b64 = await toBase64(p.file, f => $('barIn').style.width = ((done + f * 0.5) / list.length * 100) + '%');
-      $('barIn').style.width = ((done + 0.6) / list.length * 100) + '%';
-      await call('upload', { pass: PASS, child, kind: kind(), fileName: p.file.name, mimeType: mime(p.file), base64: b64 });
+      const meta = { pass: PASS, child, kind: kind(), fileName: p.file.name, mimeType: mime(p.file), note: note() };
+      const setBar = f => $('barIn').style.width = ((done + f) / list.length * 100) + '%';
+      if (p.file.size <= MAX_MB * 1024 * 1024) {
+        const b64 = await toBase64(p.file, f => setBar(f * 0.5));
+        setBar(0.6);
+        await call('upload', { ...meta, base64: b64 });
+      } else {
+        await sendBig(p, meta, f => { setBar(f); p.pct = Math.round(f * 100); draw(); });
+      }
       p.state = 'ok';
     } catch (e) {
       p.state = 'ng'; fail++;
